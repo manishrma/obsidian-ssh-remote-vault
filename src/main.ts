@@ -14,6 +14,7 @@ import {
 	setIcon,
 } from "obsidian";
 import { posix } from "path";
+import { createHash } from "crypto";
 import { RemoteEntry, SftpSession, SshSettings, fetchHostFingerprint, friendlyError } from "./sftp";
 import { MergeModal } from "./mergeModal";
 import { ProbeModal, runProbe } from "./probe";
@@ -23,6 +24,8 @@ import { RemoteOverlayAdapter, installOverlay, registerInIndex } from "./remoteA
 import { decodeText, isProbablyText } from "./text";
 
 const VIEW_TYPE = "ssh-remote-explorer";
+/** The README section with the how-to clip. */
+const HELP_URL = "https://github.com/manishrma/obsidian-ssh-remote-vault#how-to-use";
 
 type MirrorMode = "folder" | "vault";
 
@@ -75,6 +78,18 @@ interface FileState {
 	rMtime: number; // remote mtime (s)
 	rSize: number; // remote size
 	lMtime: number; // local mtime (ms) right after we wrote/pushed it
+	/**
+	 * Remote mtime has whole-second resolution, so a server edit in the same second as our sync, with the same
+	 * length, looks unchanged. Until a few seconds have passed we keep a hash of the content and compare it.
+	 */
+	verify?: { hash: string; at: number };
+}
+
+/** How long after a sync the remote content is checked by hash, not just by mtime and size. */
+const VERIFY_WINDOW_MS = 3000;
+
+function hashOf(data: Buffer): string {
+	return createHash("sha256").update(data).digest("hex");
 }
 
 interface Persisted {
@@ -388,7 +403,7 @@ export default class SshRemotePlugin extends Plugin {
 				return "skip";
 			case "remote": {
 				const lMtime = await this.writeLocal(local, remoteData, rStat.mtime * 1000);
-				this.state[local] = { rMtime: rStat.mtime, rSize: rStat.size, lMtime };
+				this.state[local] = this.syncPoint(rStat, remoteData, lMtime);
 				this.pending.delete(local);
 				this.persistSoon();
 				return "remote";
@@ -417,7 +432,7 @@ export default class SshRemotePlugin extends Plugin {
 		const localData = Buffer.from(await this.app.vault.readBinary(file));
 		if (localData.equals(remoteData)) {
 			const lst = await this.app.vault.adapter.stat(file.path);
-			this.state[file.path] = { rMtime: st.mtime, rSize: st.size, lMtime: lst?.mtime ?? file.stat.mtime };
+			this.state[file.path] = this.syncPoint(st, remoteData, lst?.mtime ?? file.stat.mtime);
 			this.persistSoon();
 			return void new Notice("Identical to the remote copy");
 		}
@@ -577,6 +592,28 @@ export default class SshRemotePlugin extends Plugin {
 
 	/* ---------------- pull (remote -> local) ---------------- */
 
+	/** What to remember after a sync: remote mtime/size, local mtime, and a content hash for the next few seconds. */
+	private syncPoint(st: { mtime: number; size: number }, remoteData: Buffer, lMtime: number): FileState {
+		return { rMtime: st.mtime, rSize: st.size, lMtime, verify: { hash: hashOf(remoteData), at: Date.now() } };
+	}
+
+	/**
+	 * Is the remote file exactly as we left it at the last sync? Mtime and size decide, except shortly after a
+	 * sync, when an edit in the same second with the same length would not change either: then the content is
+	 * read and compared with the saved hash. Once the window has passed and the content still matches, the hash
+	 * is dropped, because any later edit gets a later mtime.
+	 */
+	private async remoteAsLeft(local: string, prev: FileState | undefined, st: { mtime: number; size: number }, remote: string): Promise<boolean> {
+		if (!prev || prev.rMtime !== st.mtime || prev.rSize !== st.size) return false;
+		if (!prev.verify) return true;
+		const same = hashOf(await this.session.readFile(remote)) === prev.verify.hash;
+		if (same && Date.now() - prev.verify.at > VERIFY_WINDOW_MS && this.state[local] === prev) {
+			delete prev.verify;
+			this.persistSoon();
+		}
+		return same;
+	}
+
 	async pullFile(remote: string, known?: RemoteEntry): Promise<PullResult> {
 		const local = await this.toLocal(remote);
 		return this.withLock(local, (waited) => this.pullFileInner(remote, waited ? undefined : known));
@@ -590,7 +627,7 @@ export default class SshRemotePlugin extends Plugin {
 
 		const prev = this.state[local];
 		const file = this.app.vault.getAbstractFileByPath(local);
-		const remoteUnchanged = !!prev && prev.rMtime === st.mtime && prev.rSize === st.size;
+		const remoteUnchanged = await this.remoteAsLeft(local, prev, st, remote);
 
 		if (file instanceof TFile && remoteUnchanged) {
 			// Remote is as we left it. If it was edited locally while we were offline, queue a push.
@@ -607,7 +644,7 @@ export default class SshRemotePlugin extends Plugin {
 			if (locallyChanged) {
 				const localData = Buffer.from(await this.app.vault.readBinary(file));
 				if (localData.equals(data)) {
-					this.state[local] = { rMtime: st.mtime, rSize: st.size, lMtime: onDisk?.mtime ?? file.stat.mtime };
+					this.state[local] = this.syncPoint(st, data, onDisk?.mtime ?? file.stat.mtime);
 					this.persistSoon();
 					return "unchanged";
 				}
@@ -618,7 +655,7 @@ export default class SshRemotePlugin extends Plugin {
 		}
 
 		const lMtime = await this.writeLocal(local, data, st.mtime * 1000);
-		this.state[local] = { rMtime: st.mtime, rSize: st.size, lMtime };
+		this.state[local] = this.syncPoint(st, data, lMtime);
 		this.persistSoon();
 		return "downloaded";
 	}
@@ -786,7 +823,8 @@ export default class SshRemotePlugin extends Plugin {
 
 		const prev = this.state[local];
 		const cur = await this.session.stat(remote);
-		if (!opts.force && prev && cur && prev.rMtime === cur.mtime && prev.rSize === cur.size) {
+		const asLeft = !opts.force && !!cur && (await this.remoteAsLeft(local, prev, cur, remote));
+		if (asLeft && prev) {
 			// Nothing to do if the file is exactly as we left it after the last sync. This also makes the echo of our
 			// own downloads harmless, without ever swallowing a real edit (a real edit changes the local mtime).
 			const nowOnDisk = await this.app.vault.adapter.stat(local);
@@ -798,13 +836,12 @@ export default class SshRemotePlugin extends Plugin {
 		const data = Buffer.from(await this.app.vault.readBinary(file));
 
 		if (cur && !opts.force) {
-			const known = !!prev && prev.rMtime === cur.mtime && prev.rSize === cur.size;
-			if (!known) {
+			if (!asLeft) {
 				const remoteData = await this.session.readFile(remote);
 				if (data.equals(remoteData)) {
 					// Same content on both sides: nothing to merge, just remember the sync point.
 					const onDisk = await this.app.vault.adapter.stat(local);
-					this.state[local] = { rMtime: cur.mtime, rSize: cur.size, lMtime: onDisk?.mtime ?? file.stat.mtime };
+					this.state[local] = this.syncPoint(cur, remoteData, onDisk?.mtime ?? file.stat.mtime);
 					this.pending.delete(local);
 					this.persistSoon();
 					return true;
@@ -819,7 +856,7 @@ export default class SshRemotePlugin extends Plugin {
 		await this.session.writeFile(remote, data);
 		const after = await this.session.stat(remote);
 		const onDisk = await this.app.vault.adapter.stat(local);
-		this.state[local] = { rMtime: after?.mtime ?? 0, rSize: after?.size ?? data.length, lMtime: onDisk?.mtime ?? file.stat.mtime };
+		this.state[local] = this.syncPoint({ mtime: after?.mtime ?? 0, size: after?.size ?? data.length }, data, onDisk?.mtime ?? file.stat.mtime);
 		this.pending.delete(local);
 		this.persistSoon();
 		return true;
@@ -945,28 +982,32 @@ class RemoteExplorerView extends ItemView {
 
 		for (const e of entries) {
 			const synced = this.plugin.isRelSynced(this.plugin.relOfRemote(e.path), e.isDir);
+			// Same markup as Obsidian's own file explorer (tree-item / nav-*), so themes style it the same way.
 			if (e.isDir) {
-				const folder = container.createDiv({ cls: "nav-folder is-collapsed" });
-				const title = folder.createDiv({ cls: "nav-folder-title" });
+				const folder = container.createDiv({ cls: "tree-item nav-folder is-collapsed" });
+				const title = folder.createDiv({ cls: "tree-item-self nav-folder-title is-clickable mod-collapsible" });
 				if (!synced) title.addClass("ssh-remote-unsynced");
 				if (!synced) title.setAttr("aria-label", "Not synced");
-				title.createDiv({ cls: "nav-folder-collapse-indicator collapse-icon" });
-				title.createDiv({ cls: "nav-folder-title-content", text: e.name });
-				const children = folder.createDiv({ cls: "nav-folder-children" });
+				const arrow = title.createDiv({ cls: "tree-item-icon collapse-icon nav-folder-collapse-indicator is-collapsed" });
+				setIcon(arrow, "right-triangle");
+				title.createDiv({ cls: "tree-item-inner nav-folder-title-content", text: e.name });
+				const children = folder.createDiv({ cls: "tree-item-children nav-folder-children" });
 				let loaded = false;
 				title.onclick = () => {
-					folder.toggleClass("is-collapsed", !folder.hasClass("is-collapsed"));
-					if (!loaded && !folder.hasClass("is-collapsed")) {
+					const collapsed = !folder.hasClass("is-collapsed");
+					folder.toggleClass("is-collapsed", collapsed);
+					arrow.toggleClass("is-collapsed", collapsed);
+					if (!loaded && !collapsed) {
 						loaded = true;
 						void this.plugin.guard(() => this.fill(children, e.path));
 					}
 				};
 			} else {
-				const file = container.createDiv({ cls: "nav-file" });
-				const title = file.createDiv({ cls: "nav-file-title" });
+				const file = container.createDiv({ cls: "tree-item nav-file" });
+				const title = file.createDiv({ cls: "tree-item-self nav-file-title is-clickable" });
 				if (!synced) title.addClass("ssh-remote-unsynced");
 				if (!synced) title.setAttr("aria-label", "Not synced");
-				title.createDiv({ cls: "nav-file-title-content", text: e.name });
+				title.createDiv({ cls: "tree-item-inner nav-file-title-content", text: e.name });
 				title.onclick = () => void this.plugin.openRemoteFile(e.path);
 			}
 		}
@@ -1000,6 +1041,17 @@ class SshSettingTab extends PluginSettingTab {
 	getSettingDefinitions(): SettingDefinitionItem[] {
 		const s = this.plugin.settings;
 		return [
+			{
+				type: "group",
+				heading: "Getting started",
+				items: [
+					{
+						name: "How to use",
+						desc: "A short clip shows setup, browsing remote files, automatic upload, and resolving a conflict. Opens the guide on GitHub.",
+						action: () => window.open(HELP_URL),
+					},
+				],
+			},
 			{
 				type: "group",
 				heading: "Connection",

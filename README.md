@@ -21,6 +21,12 @@ Then in Obsidian: Settings > Community plugins, press reload next to **Installed
 
 To install on another computer without building there, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/ssh-remote-vault/` on that computer. The full guide, with troubleshooting, is in [Build and install](#build-and-install).
 
+## How to use
+
+![Setting up SSH Remote Vault, opening a remote note, editing it, and resolving a conflict](docs/how-to-clip.gif)
+
+The clip shows the whole flow: enter the host, trust its fingerprint, open the **Remote files** panel, edit a note (it uploads by itself), resolve a conflict in the compare window, and pull everything. The plugin's settings page links here under **Getting started**.
+
 ## How it works
 
 Obsidian can only open a vault that is a local folder, and its search, links, graph and other plugins all depend on that. This plugin therefore keeps a synced mirror of a remote folder inside your vault, instead of trying to mount a remote filesystem:

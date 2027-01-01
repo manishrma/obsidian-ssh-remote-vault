@@ -190,6 +190,45 @@ async function scenario(name, fn) {
 		plugin.settings.syncFolders = "";
 	});
 
+	// Remote mtimes have whole-second resolution: a same-length server edit in the same second as our upload
+	// used to look unchanged and was then overwritten by the next local edit.
+	const sameSecondServerEdit = (rel, data) => {
+		const st = plugin.state[P + rel];
+		assert.ok(st, "file must have been synced first");
+		assert.strictEqual(Buffer.byteLength(data), st.rSize, "test edit must keep the length");
+		fs.writeFileSync(S(rel), data);
+		fs.utimesSync(S(rel), st.rMtime, st.rMtime);
+	};
+
+	await scenario("SAME-SECOND SERVER EDIT right after an upload: the next local edit opens the compare window instead of overwriting", async () => {
+		clientEdit("Work/date.md", "meeting 12 March\nagenda\n");
+		await waitFor(() => fs.existsSync(S("Work/date.md")) && text(S("Work/date.md")) === "meeting 12 March\nagenda\n", 6000, "first upload");
+		await waitFor(() => !plugin.pending.has(P + "Work/date.md"), 3000, "upload recorded");
+		sameSecondServerEdit("Work/date.md", "meeting 26 March\nagenda\n");
+		const before = modals.length;
+		nextOutcome = { kind: "skip" };
+		clientEdit("Work/date.md", "meeting 12 March\nagenda v2\n");
+		await sleep(2500);
+		nextOutcome = null;
+		assert.ok(modals.length > before, "the compare window must open");
+		assert.strictEqual(text(S("Work/date.md")), "meeting 26 March\nagenda\n", "the server edit must not be overwritten");
+	});
+
+	await scenario("SAME-SECOND SERVER EDIT right after an upload: a pull downloads it", async () => {
+		clientEdit("Work/date2.md", "due 12 March\n");
+		await waitFor(() => fs.existsSync(S("Work/date2.md")) && text(S("Work/date2.md")) === "due 12 March\n", 6000, "first upload");
+		await waitFor(() => !plugin.pending.has(P + "Work/date2.md"), 3000, "upload recorded");
+		sameSecondServerEdit("Work/date2.md", "due 26 March\n");
+		await plugin.pullAll({ quiet: true });
+		assert.strictEqual(text(C("Work/date2.md")), "due 26 March\n");
+	});
+
+	await scenario("SYNC STATE: the content hash is dropped once the check window has passed", async () => {
+		await sleep(3200);
+		await plugin.pullAll({ quiet: true });
+		assert.ok(!plugin.state[P + "Work/date2.md"].verify, "verify hash should be gone after the window");
+	});
+
 	if (WHOLE) {
 		await scenario("WHOLE VAULT: server notes land at the vault's top level, not in a subfolder", async () => {
 			assert.ok(fs.existsSync(path.join(vaultDir, "hello.md")), "hello.md at vault root");

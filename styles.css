@@ -314,3 +314,22 @@
 .ssh-tree-children.is-collapsed {
 	display: none;
 }
+
+/* Remote files panel: make the folder tree readable in every theme (arrows, indentation, collapsing). */
+.ssh-remote-view .tree-item.is-collapsed > .tree-item-children {
+	display: none;
+}
+.ssh-remote-view .tree-item-children {
+	margin-inline-start: 10px;
+	padding-inline-start: 8px;
+	border-inline-start: 1px solid var(--nav-indentation-guide-color, var(--background-modifier-border));
+}
+.ssh-remote-view .collapse-icon svg {
+	transition: transform 100ms ease-in-out;
+}
+.ssh-remote-view .collapse-icon.is-collapsed svg {
+	transform: rotate(-90deg);
+}
+.ssh-remote-view .nav-file-title {
+	padding-inline-start: 24px;
+}

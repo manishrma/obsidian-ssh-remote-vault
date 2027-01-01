@@ -17,6 +17,7 @@ export interface MergeModalInput {
  * Full-size side-by-side compare and merge window.
  * Left: remote copy (read-only). Right: editable result that starts as the local copy.
  * "Save and sync" resolves with whichever of remote / local / merged the result text amounts to.
+ * "Keep mine and upload" always resolves with the local version, ignoring any edits in the result pane.
  */
 export class MergeModal extends Modal {
 	private pane: MergePane | null = null;
@@ -47,6 +48,12 @@ export class MergeModal extends Modal {
 		const footer = this.contentEl.createDiv({ cls: "modal-button-container ssh-merge-footer" });
 		const skip = footer.createEl("button", { text: "Skip for now" });
 		skip.onclick = () => this.close();
+		const keep = footer.createEl("button", { text: "Keep mine and upload" });
+		keep.setAttr("aria-label", "Ignore the remote changes: keep your local version as it was and upload it over the remote copy");
+		keep.onclick = () => {
+			this.outcome = { kind: "local" };
+			this.close();
+		};
 		const save = footer.createEl("button", { text: "Save and sync", cls: "mod-cta" });
 		save.onclick = () => {
 			const text = this.pane?.result() ?? "";

@@ -1031,7 +1031,7 @@ class SshSettingTab extends PluginSettingTab {
 					},
 					{
 						name: "Use SSH agent",
-						desc: "Also authenticate through the SSH agent socket of your session.",
+						desc: "On macOS and Linux the agent is always tried when one is running, like ssh does. Turn this on to use the Windows OpenSSH agent.",
 						control: { type: "toggle", key: "useAgent" },
 					},
 				],

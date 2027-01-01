@@ -41,7 +41,7 @@ Whenever a file differs on both sides, or when you run **Compare current file wi
 - The arrow between the panes on every change copies that change from the remote side into the result. For a line that exists only locally, the arrow removes it from the result.
 - **Previous** and **Next** jump between differences, and the counter shows how many remain.
 - **Take all remote**, **Reset to local**, and **Hide unchanged lines** are in the toolbar. Undo works in the result pane.
-- **Save and sync** writes the result into your vault and uploads it. **Skip for now** changes nothing.
+- **Save and sync** writes the result into your vault and uploads it. **Keep mine and upload** ignores the remote changes and uploads your local version as it was, over the remote copy. **Skip for now** changes nothing.
 
 Binary files and files over 2 MB cannot be shown as text, so they get a simple choice between the remote and local version.
 
@@ -233,7 +233,8 @@ Then run the command **Reload app without saving**, or switch the plugin off and
 | `npm run build` fails on syntax it should know | Run `node -v`. Node older than 20 is the usual cause. |
 | `npm install` cannot reach the registry | Corporate proxies need `npm config set proxy` and `https-proxy`, or a mirror via `npm config set registry`. |
 | "Host key not trusted yet" | Press the host key button in settings and trust the fingerprint once. |
-| "Authentication failed" | Run `ssh user@host` in a terminal. If that works, check the key path in the plugin settings, or turn on the SSH agent option. |
+| "The server refused the login" | The message lists the user and keys that were tried. Run `ssh -G <host>` in a terminal to see what ssh itself would use. A passphrase-protected key needs its passphrase in settings or has to be loaded into ssh-agent. |
+| "Host not found" for a name ending in `.local` | On macOS, lookups made inside Obsidian's plugin process can fail for `.local` names even when Terminal's ssh works. The plugin then asks macOS for the IPv4 address itself. If that also fails, use the IP address as `HostName`. |
 | Nothing syncs | Check the folder selection: in "only the listed folders" mode an empty list syncs nothing. |
 
 ## Develop

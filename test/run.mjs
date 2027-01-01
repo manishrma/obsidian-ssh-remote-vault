@@ -16,10 +16,13 @@ await build({ ...common, entryPoints: ["src/main.ts"], outfile: out("main") });
 
 const run = (title, file, args) => {
 	console.log(`\n== ${title}`);
-	const r = spawnSync(process.execPath, [file, ...args], { stdio: "inherit", env: { ...process.env, NODE_PATH: resolve("node_modules") } });
+	// The suites use a fake home folder, so they read SSH config with the plugin's own parser, not the
+	// machine's ssh. test/sshg.test.cjs covers the `ssh -G` path separately.
+	const r = spawnSync(process.execPath, [file, ...args], { stdio: "inherit", env: { ...process.env, NODE_PATH: resolve("node_modules"), SSH_REMOTE_VAULT_NO_SSH_G: file.endsWith("sshg.test.cjs") ? "" : "1" } });
 	if (r.status !== 0) process.exit(r.status ?? 1);
 };
 run("SSH and SFTP layer", "test/sftp.test.cjs", [out("sftp")]);
+run("SSH config via the installed ssh client, and login fallbacks", "test/sshg.test.cjs", [out("sftp")]);
 run("Folder include/exclude rules", "test/rules.test.cjs", [out("rules"), out("sftp")]);
 run("Two-way sync, end to end (real plugin code)", "test/sync.e2e.test.cjs", [out("main")]);
 run("Two-way sync, whole-vault mirror mode", "test/sync.e2e.test.cjs", [out("main"), "vault"]);

@@ -1,0 +1,316 @@
+/* ---------- shared ---------- */
+.ssh-remote-pre {
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+/* ---------- remote explorer ---------- */
+.ssh-remote-toolbar {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	padding: var(--size-4-2);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ssh-remote-root {
+	margin-left: auto;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ssh-remote-empty {
+	padding: var(--size-2-2) var(--size-4-4);
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+/* ---------- compare and merge window ---------- */
+.ssh-remote-merge-modal {
+	width: 94vw;
+	max-width: 1600px;
+	height: 88vh;
+	display: flex;
+	flex-direction: column;
+}
+
+.ssh-remote-merge-modal .modal-content {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.ssh-merge-path {
+	font-family: var(--font-monospace);
+	font-weight: var(--font-semibold);
+	word-break: break-all;
+}
+
+.ssh-merge-reason {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	margin-bottom: var(--size-4-2);
+}
+
+.ssh-merge-body {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	overflow: hidden;
+}
+
+.ssh-merge-toolbar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	padding: var(--size-4-2);
+	background: var(--background-secondary);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ssh-merge-spacer {
+	flex: 1;
+}
+
+.ssh-merge-count {
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-semibold);
+	min-width: 7em;
+}
+
+.ssh-merge-count.is-identical {
+	color: var(--color-green);
+}
+
+.ssh-merge-check {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.ssh-merge-titles {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	background: var(--background-secondary-alt);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ssh-merge-title {
+	padding: var(--size-2-3) var(--size-4-3);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	color: var(--text-muted);
+}
+
+.ssh-merge-title-remote {
+	box-shadow: inset 0 -2px 0 rgba(var(--color-red-rgb), 0.55);
+}
+
+.ssh-merge-title-local {
+	box-shadow: inset 0 -2px 0 rgba(var(--color-green-rgb), 0.55);
+}
+
+.ssh-merge-host {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+}
+
+.ssh-merge-host .cm-mergeView {
+	flex: 1;
+	min-width: 0;
+	overflow: auto;
+}
+
+.ssh-merge-footer {
+	margin-top: var(--size-4-3);
+}
+
+/* editors take the Obsidian look */
+.ssh-remote-merge-modal .cm-editor {
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-small);
+}
+
+.ssh-remote-merge-modal .cm-editor.cm-focused {
+	outline: none;
+}
+
+.ssh-remote-merge-modal .cm-content {
+	caret-color: var(--text-normal);
+	padding: var(--size-2-2) 0;
+}
+
+.ssh-remote-merge-modal .cm-cursor {
+	border-left-color: var(--text-normal);
+}
+
+.ssh-remote-merge-modal .cm-editor .cm-selectionBackground,
+.ssh-remote-merge-modal .cm-editor.cm-focused .cm-selectionBackground {
+	background: var(--text-selection);
+}
+
+.ssh-remote-merge-modal .cm-gutters {
+	background: var(--background-primary);
+	border: none;
+}
+
+/* the divider with the copy arrows between the panes */
+.ssh-remote-merge-modal .cm-merge-revert {
+	width: 2.2em;
+	background: var(--background-secondary);
+	border-left: 1px solid var(--background-modifier-border);
+	border-right: 1px solid var(--background-modifier-border);
+}
+
+.ssh-remote-merge-modal .cm-merge-revert button {
+	width: 2em;
+	height: 1.6em;
+	padding: 0;
+	line-height: 1;
+	font-size: 1.1em;
+	font-weight: var(--font-bold);
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+	border: none;
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.ssh-remote-merge-modal .cm-merge-revert button:hover {
+	background: var(--interactive-accent-hover);
+}
+
+/* remote pane (a): what the server has */
+.ssh-remote-merge-modal .cm-editor.cm-merge-a .cm-changedLine,
+.ssh-remote-merge-modal .cm-editor.cm-merge-a .cm-deletedChunk {
+	background: rgba(var(--color-red-rgb), 0.11);
+}
+
+.ssh-remote-merge-modal .cm-editor.cm-merge-a .cm-changedText {
+	background: rgba(var(--color-red-rgb), 0.32);
+	border-radius: 2px;
+}
+
+.ssh-remote-merge-modal .cm-editor.cm-merge-a .cm-changedLineGutter {
+	background: rgba(var(--color-red-rgb), 0.85);
+}
+
+/* result pane (b): what will be saved */
+.ssh-remote-merge-modal .cm-editor.cm-merge-b .cm-changedLine,
+.ssh-remote-merge-modal .cm-editor.cm-merge-b .cm-inlineChangedLine {
+	background: rgba(var(--color-green-rgb), 0.11);
+}
+
+.ssh-remote-merge-modal .cm-editor.cm-merge-b .cm-changedText {
+	background: rgba(var(--color-green-rgb), 0.32);
+	border-radius: 2px;
+}
+
+.ssh-remote-merge-modal .cm-editor.cm-merge-b .cm-changedLineGutter {
+	background: rgba(var(--color-green-rgb), 0.85);
+}
+
+.ssh-remote-merge-modal .cm-editor .cm-collapsedLines {
+	color: var(--text-muted);
+	background: var(--background-secondary);
+	border-top: 1px solid var(--background-modifier-border);
+	border-bottom: 1px solid var(--background-modifier-border);
+	font-size: var(--font-ui-smaller);
+}
+
+/* ---------- folder selection ---------- */
+.ssh-remote-unsynced {
+	opacity: 0.45;
+}
+
+.ssh-remote-picker-modal {
+	width: 560px;
+	max-width: 94vw;
+	height: 70vh;
+	display: flex;
+	flex-direction: column;
+}
+
+.ssh-remote-picker-modal .modal-content {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.ssh-tree-root {
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	word-break: break-all;
+}
+
+.ssh-tree-hint {
+	margin: var(--size-4-2) 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.ssh-tree-body {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: var(--size-2-2) 0;
+}
+
+.ssh-tree-row {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-3);
+	padding-top: var(--size-2-1);
+	padding-bottom: var(--size-2-1);
+	padding-right: var(--size-4-2);
+}
+
+.ssh-tree-row:hover {
+	background: var(--background-modifier-hover);
+}
+
+.ssh-tree-row.is-locked {
+	opacity: 0.6;
+}
+
+.ssh-tree-twisty {
+	width: 1.1em;
+	text-align: center;
+	cursor: pointer;
+	color: var(--text-muted);
+	user-select: none;
+}
+
+.ssh-tree-name {
+	cursor: pointer;
+	user-select: none;
+}
+
+.ssh-tree-empty {
+	padding: var(--size-2-2) var(--size-4-3);
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.ssh-tree-children.is-collapsed {
+	display: none;
+}

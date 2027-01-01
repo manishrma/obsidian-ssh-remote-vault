@@ -1,0 +1,10 @@
+{
+	"id": "ssh-remote-vault",
+	"name": "SSH Remote Vault",
+	"version": "0.1.2",
+	"minAppVersion": "1.13.2",
+	"description": "Browse and edit notes that live on another machine over SSH/SFTP, using your existing SSH key.",
+	"author": "manishrma",
+	"authorUrl": "https://github.com/manishrma",
+	"isDesktopOnly": true
+}
